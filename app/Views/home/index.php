@@ -13,7 +13,37 @@
             --tiketin-secondary: #0284C7;
             --tiketin-accent: #10B981;
             --tiketin-bg: #F8FAFC;
+            --tiketin-pink: #e8569f;        /* Pink cerah saat hover */
+            --tiketin-pink-dark: #DB2777;   /* Pink sedikit lebih gelap saat ditekan */
         }
+
+        /* Efek transisi halus untuk semua tombol dan link */
+        .btn-accent,
+        .btn-primary-tiketin,
+        .btn-outline-light,
+        .event-card {
+            transition: all 0.25s ease;
+        }
+
+        /* Hover tombol utama & tombol aksi menjadi Pink */
+        .btn-accent:hover,
+        .btn-primary-tiketin:hover,
+        .btn-outline-light:hover {
+            background-color: var(--tiketin-pink) !important;
+            border-color: var(--tiketin-pink) !important;
+            color: #ffffff !important;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(236, 72, 153, 0.35);
+        }
+
+        /* Efek saat tombol diklik (active) */
+        .btn-accent:active,
+        .btn-primary-tiketin:active,
+        .btn-outline-light:active {
+            background-color: var(--tiketin-pink-dark) !important;
+            border-color: var(--tiketin-pink-dark) !important;
+        }
+
         body {
             font-family: 'Poppins', sans-serif;
             background-color: var(--tiketin-bg);
@@ -310,10 +340,10 @@
     <footer class="py-4 mt-5">
         <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center">
             <div class="mb-2 mb-md-0">
-                <strong class="text-white">TIKETIN</strong> &mdash; Online Ticket Booking & Management System
+                <strong class="text-white">TIKETIN</strong> &mdash; Platform Pemesanan & Pengelolaan Tiket Digital
             </div>
             <div class="small">
-                &copy; <?= date('Y') ?> TIKETIN. Dibangun dengan CodeIgniter 4 & Bootstrap 5.
+                &copy; <?= date('Y') ?> TIKETIN. All rights reserved.
             </div>
         </div>
     </footer>
