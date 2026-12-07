@@ -1,8 +1,16 @@
 <?= $this->extend('layout/main') ?>
 
 <?= $this->section('hero') ?>
-<!-- HERO SECTION FULL WIDTH -->
-<section style="background: linear-gradient(135deg, #0F172A 0%, #0369A1 55%, #0284C7 100%); color: #ffffff; padding: 4.5rem 0 6.5rem 0;">
+<!-- HERO SECTION DENGAN ORGANIC DISSOLVE KE BACKGROUND -->
+<section style="
+    position: relative;
+    background: linear-gradient(180deg, #0F172A 0%, #0369A1 42%, #0284C7 70%, #0D9488 90%, rgba(16, 185, 129, 0.25) 100%);
+    color: #ffffff;
+    padding: 4.5rem 0 13rem 0;
+    margin-bottom: -10.5rem;
+    -webkit-mask-image: linear-gradient(to bottom, #000000 38%, rgba(0, 0, 0, 0.8) 62%, rgba(0, 0, 0, 0.28) 84%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000000 38%, rgba(0, 0, 0, 0.8) 62%, rgba(0, 0, 0, 0.28) 84%, transparent 100%);
+">
     <div class="container text-center">
         <span class="badge rounded-pill px-3 py-2 mb-3 fw-semibold" style="background-color: #10B981; color: #0F172A;">
             Platform Pemesanan & Pengelolaan E-Ticket Digital
@@ -21,9 +29,9 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
-<!-- FILTER & SEARCH CARD -->
-<div style="margin-top: -4.2rem; position: relative; z-index: 10;">
-    <div class="bg-white p-4 rounded-4 shadow-sm border">
+<!-- FILTER & SEARCH CARD (GLASSMORPHISM) -->
+<div style="position: relative; z-index: 10;">
+        <div class="p-4 rounded-4 shadow-sm border" style="background: rgba(255, 255, 255, 0.65); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(12px);">
         <form action="<?= base_url('/') ?>#katalog-event" method="get" class="row g-3 align-items-end">
             <div class="col-md-5">
                 <label class="form-label fw-semibold small text-dark">Nama Acara atau Lokasi</label>
@@ -68,7 +76,7 @@
         <?php foreach ($kategoriList as $kat): ?>
         <div class="col-6 col-md">
             <a href="<?= base_url('/?category=' . urlencode($kat['nama'])) ?>#katalog-event" class="text-decoration-none">
-                <div class="bg-white p-3 rounded-4 border shadow-sm text-center h-100" style="transition: transform 0.2s;">
+                <div class="bg-white p-3 rounded-4 border shadow-sm text-center h-100 category-card-hover">
                     <div class="mb-2 fs-4" style="color: #0284C7;"><i class="bi bi-calendar-event"></i></div>
                     <h6 class="fw-bold text-dark mb-1" style="font-size: 0.9rem;"><?= esc($kat['nama']) ?></h6>
                     <p class="text-muted mb-0" style="font-size: 0.75rem;"><?= esc($kat['desc']) ?></p>

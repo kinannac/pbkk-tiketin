@@ -101,8 +101,18 @@ class EventController extends BaseController
         $ticketModel = new TicketCategoryModel();
 
         $data['event']   = $eventModel->find($eventId);
-        $data['tickets'] = $ticketModel->where('event_id', $eventId)->findAll();
+        $data['tickets'] = $ticketModel->where('event_id', $eventId)
+                                       ->orderBy('price', 'ASC')
+                                       ->findAll();
         return view('admin/event_tickets', $data);
+    }
+
+    public function deleteTicket($ticketId)
+    {
+        $ticketModel = new TicketCategoryModel();
+        $ticket      = $ticketModel->find($ticketId);
+        $ticketModel->delete($ticketId);
+        return redirect()->to('/admin/events/' . $ticket['event_id'] . '/tickets')->with('success', 'Kategori tiket dihapus!');
     }
 
     public function storeTicket($eventId)
@@ -118,14 +128,6 @@ class EventController extends BaseController
         ]);
 
         return redirect()->to('/admin/events/' . $eventId . '/tickets')->with('success', 'Kategori tiket berhasil ditambahkan!');
-    }
-
-    public function deleteTicket($ticketId)
-    {
-        $ticketModel = new TicketCategoryModel();
-        $ticket = $ticketModel->find($ticketId);
-        $ticketModel->delete($ticketId);
-        return redirect()->to('/admin/events/' . $ticket['event_id'] . '/tickets')->with('success', 'Kategori tiket dihapus!');
     }
 
     public function bookings()

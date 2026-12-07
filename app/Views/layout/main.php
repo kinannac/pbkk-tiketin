@@ -93,6 +93,45 @@
             background-color: var(--tiketin-primary);
             color: #cbd5e1;
         }
+        /* Background Putih dengan Pattern Geometris & Ambient Glow (Hijau, Biru, Pink) */
+        body {
+            background-color: #F8FAFC;
+            background-image:
+                /* Pendaran lembut (Ambient Glow) di sudut-sudut layar */
+                radial-gradient(circle at 12% 28%, rgba(16, 185, 129, 0.13) 0%, transparent 42%),
+                radial-gradient(circle at 88% 45%, rgba(236, 72, 153, 0.11) 0%, transparent 45%),
+                radial-gradient(circle at 48% 85%, rgba(2, 132, 199, 0.12) 0%, transparent 50%),
+                /* Pattern titik & aksen geometris SVG berulang (Hijau, Biru, Pink) */
+                url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Ccircle cx='14' cy='14' r='2.2' fill='%2310B981' fill-opacity='0.22'/%3E%3Ccircle cx='54' cy='26' r='2' fill='%230284C7' fill-opacity='0.20'/%3E%3Ccircle cx='34' cy='62' r='2.2' fill='%23EC4899' fill-opacity='0.20'/%3E%3Cpath d='M68 62l4 4m0-4l-4 4' stroke='%2310B981' stroke-width='1.5' stroke-opacity='0.22' stroke-linecap='round'/%3E%3Cpath d='M16 48l3-3 3 3' stroke='%23EC4899' stroke-width='1.5' stroke-opacity='0.20' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='66' cy='12' r='3' stroke='%230284C7' stroke-width='1.3' stroke-opacity='0.18'/%3E%3C/g%3E%3C/svg%3E");
+            background-attachment: fixed;
+        }
+
+        /* Kartu Putih Semi-Transparan (Subtle Glass) agar menyatu halus dengan pattern */
+        .bg-white.rounded-4, .glass-card {
+            background: rgba(255, 255, 255, 0.92) !important;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        /* Efek hover lembut pada kartu Kategori Acara di Beranda */
+        .category-card-hover {
+            transition: all 0.25s ease;
+        }
+        .category-card-hover:hover {
+            transform: translateY(-4px);
+            border-color: #EC4899 !important;
+            box-shadow: 0 10px 24px rgba(236, 72, 153, 0.14) !important;
+        }
+        /* Ubah warna radio button terpilih & pendaran fokusnya menjadi Pink (#EC4899) */
+        .form-check-input:checked {
+            background-color: #EC4899 !important;
+            border-color: #EC4899 !important;
+        }
+
+        .form-check-input:focus {
+            border-color: #EC4899 !important;
+            box-shadow: 0 0 0 0.25rem rgba(236, 72, 153, 0.25) !important;
+        }
     </style>
 </head>
 <body>
@@ -107,14 +146,12 @@
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <li class="nav-item"><a class="nav-link" href="<?= base_url('/') ?>">Beranda</a></li>
-                <li class="nav-item"><a class="nav-link" href="<?= base_url('/#katalog-event') ?>">Jelajahi Acara</a></li>
-                
-                <?php if (session()->get('isLoggedIn')): ?>
-                    <?php if (in_array(session()->get('role_name'), ['super_admin', 'event_organizer'])): ?>
-                        <li class="nav-item"><a class="nav-link" href="<?= base_url('admin/dashboard') ?>">Kelola Acara</a></li>
-                        <li class="nav-item"><a class="nav-link" href="<?= base_url('admin/bookings') ?>">Data Transaksi</a></li>
-                    <?php else: ?>
+                <?php if (session()->get('isLoggedIn') && in_array(session()->get('role_name'), ['super_admin', 'event_organizer'])): ?>
+                    <li class="nav-item"><a class="nav-link" href="<?= base_url('admin/dashboard') ?>">Kelola Acara</a></li>
+                    <li class="nav-item"><a class="nav-link" href="<?= base_url('admin/bookings') ?>">Data Transaksi</a></li>
+                <?php else: ?>
+                    <li class="nav-item"><a class="nav-link" href="<?= base_url('/') ?>">Beranda</a></li>
+                    <?php if (session()->get('isLoggedIn')): ?>
                         <li class="nav-item"><a class="nav-link" href="<?= base_url('my-tickets') ?>">E-Ticket Saya</a></li>
                     <?php endif; ?>
                 <?php endif; ?>

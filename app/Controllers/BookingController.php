@@ -20,6 +20,7 @@ class BookingController extends BaseController
 
         $tickets = $ticketModel->where('event_id', $event['id'])
                                ->where('status', 'active')
+                               ->orderBy('price', 'ASC')
                                ->findAll();
 
         return view('booking/detail', [
