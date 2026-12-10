@@ -11,8 +11,25 @@ class EventController extends BaseController
 {
     public function index()
     {
-        $eventModel = new EventModel();
-        $data['events'] = $eventModel->getEventsWithDetails(false);
+        $db     = \Config\Database::connect();
+        $role   = session()->get('role_name');
+        $userId = session()->get('user_id');
+
+        if ($role === 'event_organizer') {
+            $data['events'] = $db->table('events e')
+                ->select('e.*, ec.category_name, u.name as organizer_name')
+                ->join('event_categories ec', 'ec.id = e.category_id', 'left')
+                ->join('users u', 'u.id = e.organizer_id', 'left')
+                ->where('e.organizer_id', $userId)
+                ->where('e.deleted_at', null)
+                ->orderBy('e.created_at', 'DESC')
+                ->get()
+                ->getResultArray();
+        } else {
+            $eventModel = new EventModel();
+            $data['events'] = $eventModel->getEventsWithDetails(false);
+        }
+
         return view('admin/dashboard', $data);
     }
 
@@ -132,8 +149,24 @@ class EventController extends BaseController
 
     public function bookings()
     {
-        $bookingModel = new BookingModel();
-        $data['bookings'] = $bookingModel->getBookingsWithDetails();
+        $db     = \Config\Database::connect();
+        $role   = session()->get('role_name');
+        $userId = session()->get('user_id');
+
+        $builder = $db->table('bookings b')
+            ->select('b.*, u.name as customer_name, e.event_name, tc.ticket_name, bi.quantity')
+            ->join('users u', 'u.id = b.user_id')
+            ->join('events e', 'e.id = b.event_id')
+            ->join('booking_items bi', 'bi.booking_id = b.id')
+            ->join('ticket_categories tc', 'tc.id = bi.ticket_category_id')
+            ->orderBy('b.created_at', 'DESC');
+
+        // Filter khusus Event Organizer hanya untuk acaranya sendiri
+        if ($role === 'event_organizer') {
+            $builder->where('e.organizer_id', $userId);
+        }
+
+        $data['bookings'] = $builder->get()->getResultArray();
         return view('admin/bookings', $data);
     }
 }

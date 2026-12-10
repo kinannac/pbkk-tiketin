@@ -14,12 +14,22 @@ $routes->get('register', 'AuthController::register');
 $routes->post('register', 'AuthController::processRegister');
 $routes->get('logout', 'AuthController::logout');
 
-// Public Event Detail & Customer Booking (Harus Login)
+// Public Event Detail
 $routes->get('event/(:segment)', 'BookingController::detail/$1');
 
+// Customer Routes (Harus Login)
 $routes->group('', ['filter' => 'auth'], function ($routes) {
     $routes->post('booking/checkout', 'BookingController::checkout');
+    $routes->get('booking/payment/(:segment)', 'BookingController::payment/$1');
+    $routes->post('booking/confirm-payment', 'BookingController::confirmPayment');
+    $routes->post('booking/cancel', 'BookingController::cancelBooking');
     $routes->get('my-tickets', 'BookingController::myTickets');
+});
+
+// Ticket Officer & Check-in Routes (ticket_officer, event_organizer, super_admin)
+$routes->group('officer', ['filter' => 'auth'], function ($routes) {
+    $routes->get('checkin', 'CheckinController::index');
+    $routes->post('checkin/validate', 'CheckinController::validateTicket');
 });
 
 // Admin & Organizer Routes (super_admin & event_organizer)
@@ -31,7 +41,7 @@ $routes->group('admin', ['filter' => 'admin'], function ($routes) {
     $routes->post('events/update/(:num)', 'Admin\EventController::update/$1');
     $routes->get('events/delete/(:num)', 'Admin\EventController::delete/$1');
     
-    // Kelola Kategori Tiket per Event (VIP, Regular, Early Bird, dll)
+    // Kelola Kategori Tiket per Event
     $routes->get('events/(:num)/tickets', 'Admin\EventController::tickets/$1');
     $routes->post('events/(:num)/tickets/store', 'Admin\EventController::storeTicket/$1');
     $routes->get('tickets/delete/(:num)', 'Admin\EventController::deleteTicket/$1');

@@ -29,10 +29,11 @@ class BookingController extends BaseController
         ]);
     }
 
+    // Tahap 1: Buat Booking berstatus Pending & Reservasi Stok (15 Menit)
     public function checkout()
     {
-        $db          = \Config\Database::connect();
-        $ticketModel = new TicketCategoryModel();
+        $db           = \Config\Database::connect();
+        $ticketModel  = new TicketCategoryModel();
         $bookingModel = new BookingModel();
 
         $ticketCategoryId = $this->request->getPost('ticket_category_id');
@@ -58,10 +59,11 @@ class BookingController extends BaseController
         $totalAmount = $subtotal + $adminFee;
         $bookingCode = 'BKG-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -5));
         $now         = date('Y-m-d H:i:s');
+        $expiredAt   = date('Y-m-d H:i:s', strtotime('+15 minutes'));
 
         $db->transStart();
 
-        // 1. Insert ke bookings
+        // 1. Insert bookings (Status: Pending)
         $bookingId = $bookingModel->insert([
             'booking_code' => $bookingCode,
             'user_id'      => session()->get('user_id'),
@@ -71,11 +73,11 @@ class BookingController extends BaseController
             'admin_fee'    => $adminFee,
             'discount'     => 0,
             'total_amount' => $totalAmount,
-            'status'       => 'Paid',
-            'expired_at'   => date('Y-m-d H:i:s', strtotime('+1 hour')),
+            'status'       => 'Pending',
+            'expired_at'   => $expiredAt,
         ]);
 
-        // 2. Insert ke booking_items
+        // 2. Insert booking_items
         $db->table('booking_items')->insert([
             'booking_id'         => $bookingId,
             'ticket_category_id' => $ticket['id'],
@@ -83,22 +85,118 @@ class BookingController extends BaseController
             'unit_price'         => $ticket['price'],
             'subtotal'           => $subtotal,
         ]);
-        $bookingItemId = $db->insertID();
 
-        // 3. Insert ke payments
+        // 3. Insert payments (Status: Pending)
         $db->table('payments')->insert([
             'booking_id'        => $bookingId,
             'payment_reference' => 'PAY-' . strtoupper(uniqid()),
             'payment_method'    => $paymentMethod,
             'amount'            => $totalAmount,
-            'payment_status'    => 'Paid',
-            'paid_at'           => $now,
+            'payment_status'    => 'Pending',
+            'created_at'        => $now,
         ]);
 
-        // 4. Generate e_tickets sejumlah quantity
-        for ($i = 1; $i <= $quantity; $i++) {
+        // 4. Reservasi stok ke reserved_qty
+        $ticketModel->update($ticket['id'], [
+            'reserved_qty' => $ticket['reserved_qty'] + $quantity
+        ]);
+
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat membuat pesanan.');
+        }
+
+        return redirect()->to('/booking/payment/' . $bookingCode)
+                         ->with('success', 'Booking berhasil dibuat! Selesaikan pembayaran sebelum batas waktu habis.');
+    }
+
+    // Tahap 2: Halaman Instruksi Pembayaran
+    public function payment($bookingCode)
+    {
+        $db     = \Config\Database::connect();
+        $userId = session()->get('user_id');
+
+        $booking = $db->table('bookings b')
+            ->select('b.*, e.event_name, e.event_date, e.start_time, e.venue, tc.ticket_name, bi.quantity, bi.ticket_category_id, p.payment_method, p.payment_reference')
+            ->join('events e', 'e.id = b.event_id')
+            ->join('booking_items bi', 'bi.booking_id = b.id')
+            ->join('ticket_categories tc', 'tc.id = bi.ticket_category_id')
+            ->join('payments p', 'p.booking_id = b.id')
+            ->where('b.booking_code', $bookingCode)
+            ->where('b.user_id', $userId)
+            ->get()
+            ->getRowArray();
+
+        if (!$booking) {
+            return redirect()->to('/my-tickets')->with('error', 'Data transaksi tidak ditemukan.');
+        }
+
+        // Cek otomatis apakah sudah kedaluwarsa (Expired)
+        if ($booking['status'] === 'Pending' && strtotime($booking['expired_at']) < time()) {
+            $this->releaseExpiredBooking($booking);
+            return redirect()->to('/my-tickets')->with('error', 'Waktu pembayaran untuk kode ' . $bookingCode . ' telah habis (Expired). Stok tiket telah dikembalikan.');
+        }
+
+        if ($booking['status'] === 'Paid') {
+            return redirect()->to('/my-tickets')->with('success', 'Transaksi ini sudah lunas.');
+        }
+
+        return view('booking/payment', ['booking' => $booking]);
+    }
+
+    // Tahap 3: Simulasi Konfirmasi Pembayaran -> Paid & Generate E-Ticket
+    public function confirmPayment()
+    {
+        $db           = \Config\Database::connect();
+        $ticketModel  = new TicketCategoryModel();
+        $bookingModel = new BookingModel();
+
+        $bookingCode = $this->request->getPost('booking_code');
+        $userId      = session()->get('user_id');
+
+        $booking = $db->table('bookings b')
+            ->select('b.*, bi.id as booking_item_id, bi.ticket_category_id, bi.quantity')
+            ->join('booking_items bi', 'bi.booking_id = b.id')
+            ->where('b.booking_code', $bookingCode)
+            ->where('b.user_id', $userId)
+            ->get()
+            ->getRowArray();
+
+        if (!$booking || $booking['status'] !== 'Pending') {
+            return redirect()->to('/my-tickets')->with('error', 'Transaksi tidak valid atau sudah diproses.');
+        }
+
+        // Validasi expired
+        if (strtotime($booking['expired_at']) < time()) {
+            $this->releaseExpiredBooking($booking);
+            return redirect()->to('/my-tickets')->with('error', 'Batas waktu pembayaran telah habis (Expired).');
+        }
+
+        $now    = date('Y-m-d H:i:s');
+        $ticket = $ticketModel->find($booking['ticket_category_id']);
+
+        $db->transStart();
+
+        // 1. Update status bookings -> Paid
+        $bookingModel->update($booking['id'], ['status' => 'Paid']);
+
+        // 2. Update status payments -> Paid
+        $db->table('payments')->where('booking_id', $booking['id'])->update([
+            'payment_status' => 'Paid',
+            'paid_at'        => $now,
+        ]);
+
+        // 3. Pindahkan stok dari reserved_qty ke sold_qty
+        $ticketModel->update($ticket['id'], [
+            'reserved_qty' => max(0, $ticket['reserved_qty'] - $booking['quantity']),
+            'sold_qty'     => $ticket['sold_qty'] + $booking['quantity'],
+        ]);
+
+        // 4. Generate e_tickets sesuai quantity
+        for ($i = 1; $i <= $booking['quantity']; $i++) {
             $db->table('e_tickets')->insert([
-                'booking_item_id' => $bookingItemId,
+                'booking_item_id' => $booking['booking_item_id'],
                 'ticket_code'     => 'ETIX-' . strtoupper(substr(uniqid(), -6)) . '-' . $i,
                 'attendee_name'   => session()->get('name'),
                 'attendee_email'  => session()->get('email'),
@@ -108,18 +206,56 @@ class BookingController extends BaseController
             ]);
         }
 
-        // 5. Update sold_qty di ticket_categories
-        $ticketModel->update($ticket['id'], [
-            'sold_qty' => $ticket['sold_qty'] + $quantity
-        ]);
-
         $db->transComplete();
 
         if ($db->transStatus() === false) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan saat memproses pemesanan.');
+            return redirect()->back()->with('error', 'Gagal memverifikasi pembayaran.');
         }
 
-        return redirect()->to('/my-tickets')->with('success', 'Pemesanan berhasil! Kode Booking: ' . $bookingCode);
+        return redirect()->to('/my-tickets')->with('success', 'Pembayaran berhasil dikonfirmasi! E-Ticket Anda telah diterbitkan.');
+    }
+
+    // Pembatalan manual oleh customer saat masih Pending
+    public function cancelBooking()
+    {
+        $db          = \Config\Database::connect();
+        $bookingCode = $this->request->getPost('booking_code');
+        $userId      = session()->get('user_id');
+
+        $booking = $db->table('bookings b')
+            ->select('b.*, bi.ticket_category_id, bi.quantity')
+            ->join('booking_items bi', 'bi.booking_id = b.id')
+            ->where('b.booking_code', $bookingCode)
+            ->where('b.user_id', $userId)
+            ->where('b.status', 'Pending')
+            ->get()
+            ->getRowArray();
+
+        if ($booking) {
+            $this->releaseExpiredBooking($booking, 'Cancelled');
+            return redirect()->to('/my-tickets')->with('success', 'Pesanan dibatalkan dan kuota tiket telah dikembalikan.');
+        }
+
+        return redirect()->to('/my-tickets')->with('error', 'Pesanan tidak dapat dibatalkan.');
+    }
+
+    // Helper: Lepas stok reserved_qty jika Expired / Cancelled
+    private function releaseExpiredBooking(array $booking, string $newStatus = 'Expired')
+    {
+        $db          = \Config\Database::connect();
+        $ticketModel = new TicketCategoryModel();
+
+        $db->transStart();
+        $db->table('bookings')->where('id', $booking['id'])->update(['status' => $newStatus]);
+        $db->table('payments')->where('booking_id', $booking['id'])->update(['payment_status' => $newStatus]);
+
+        $ticket = $ticketModel->find($booking['ticket_category_id']);
+        if ($ticket) {
+            $ticketModel->update($ticket['id'], [
+                'reserved_qty' => max(0, $ticket['reserved_qty'] - $booking['quantity'])
+            ]);
+        }
+        $db->transComplete();
     }
 
     public function myTickets()
@@ -148,7 +284,6 @@ class BookingController extends BaseController
             ->get()
             ->getResultArray();
 
-        // Kelompokkan E-Ticket berdasarkan Kode Booking (1 transaksi = 1 grup kartu)
         $groupedTickets = [];
         foreach ($rawEtickets as $et) {
             $code = $et['booking_code'];

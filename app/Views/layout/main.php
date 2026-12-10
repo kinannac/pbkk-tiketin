@@ -146,9 +146,13 @@
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <?php if (session()->get('isLoggedIn') && in_array(session()->get('role_name'), ['super_admin', 'event_organizer'])): ?>
+                <?php $role = session()->get('role_name'); ?>
+                <?php if (session()->get('isLoggedIn') && in_array($role, ['super_admin', 'event_organizer'])): ?>
                     <li class="nav-item"><a class="nav-link" href="<?= base_url('admin/dashboard') ?>">Kelola Acara</a></li>
                     <li class="nav-item"><a class="nav-link" href="<?= base_url('admin/bookings') ?>">Data Transaksi</a></li>
+                    <li class="nav-item"><a class="nav-link" href="<?= base_url('officer/checkin') ?>">Validasi QR</a></li>
+                <?php elseif (session()->get('isLoggedIn') && $role === 'ticket_officer'): ?>
+                    <li class="nav-item"><a class="nav-link" href="<?= base_url('officer/checkin') ?>">Validasi QR</a></li>
                 <?php else: ?>
                     <li class="nav-item"><a class="nav-link" href="<?= base_url('/') ?>">Beranda</a></li>
                     <?php if (session()->get('isLoggedIn')): ?>
