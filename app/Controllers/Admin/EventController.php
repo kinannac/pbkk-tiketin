@@ -149,24 +149,13 @@ class EventController extends BaseController
 
     public function bookings()
     {
-        $db     = \Config\Database::connect();
-        $role   = session()->get('role_name');
-        $userId = session()->get('user_id');
+        $bookingModel = new \App\Models\BookingModel();
+        $data['bookings'] = $bookingModel->select('bookings.*, users.name as customer_name, users.email as customer_email, events.event_name')
+            ->join('users', 'users.id = bookings.user_id')
+            ->join('events', 'events.id = bookings.event_id')
+            ->orderBy('bookings.booking_date', 'DESC')
+            ->findAll();
 
-        $builder = $db->table('bookings b')
-            ->select('b.*, u.name as customer_name, e.event_name, tc.ticket_name, bi.quantity')
-            ->join('users u', 'u.id = b.user_id')
-            ->join('events e', 'e.id = b.event_id')
-            ->join('booking_items bi', 'bi.booking_id = b.id')
-            ->join('ticket_categories tc', 'tc.id = bi.ticket_category_id')
-            ->orderBy('b.created_at', 'DESC');
-
-        // Filter khusus Event Organizer hanya untuk acaranya sendiri
-        if ($role === 'event_organizer') {
-            $builder->where('e.organizer_id', $userId);
-        }
-
-        $data['bookings'] = $builder->get()->getResultArray();
         return view('admin/bookings', $data);
     }
 }

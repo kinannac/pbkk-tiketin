@@ -11,9 +11,12 @@
             </div>
 
             <div class="card-body p-4">
-                <div class="alert alert-warning d-flex align-items-center justify-content-between rounded-3 py-2 px-3 mb-4">
+                <div class="alert alert-warning d-flex align-items-center justify-content-between rounded-3 py-2 px-3 mb-4" id="payment-timer-alert">
                     <span class="small fw-semibold"><i class="bi bi-clock-history me-1"></i> Batas Waktu Bayar:</span>
-                    <span class="fw-bold text-danger"><?= date('H:i:s', strtotime($booking['expired_at'])) ?> WIB</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-bold text-danger"><?= date('H:i:s', strtotime($booking['expired_at'])) ?> WIB</span>
+                        <span class="badge bg-danger font-monospace px-2 py-1" id="countdown-timer" data-expired="<?= date('c', strtotime($booking['expired_at'])) ?>">--:--:-- left</span>
+                    </div>
                 </div>
 
                 <!-- Ringkasan Pesanan -->
@@ -53,10 +56,10 @@
                 </div>
 
                 <!-- Tombol Aksi Simulasi -->
-                <form action="<?= base_url('booking/confirm-payment') ?>" method="post" class="mb-2">
+                <form action="<?= base_url('booking/confirm-payment') ?>" method="post" class="mb-2" id="confirm-payment-form">
                     <?= csrf_field() ?>
                     <input type="hidden" name="booking_code" value="<?= esc($booking['booking_code']) ?>">
-                    <button type="submit" class="btn w-100 text-white fw-bold py-2 rounded-3" style="background-color: #10B981;">
+                    <button type="submit" id="btn-confirm-payment" class="btn w-100 text-white fw-bold py-2 rounded-3" style="background-color: #10B981;">
                         <i class="bi bi-check-circle-fill me-1"></i> Simulasi Bayar Sekarang (Lunas)
                     </button>
                 </form>
@@ -72,5 +75,49 @@
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const timerEl = document.getElementById('countdown-timer');
+    const alertBox = document.getElementById('payment-timer-alert');
+    const payBtn = document.getElementById('btn-confirm-payment');
+
+    if (!timerEl) return;
+
+    const expiredTime = new Date(timerEl.dataset.expired).getTime();
+
+    function updateCountdown() {
+        const now = new Date().getTime();
+        const distance = expiredTime - now;
+
+        if (distance <= 0) {
+            clearInterval(interval);
+            timerEl.textContent = 'Waktu Habis';
+            if (alertBox) {
+                alertBox.classList.remove('alert-warning');
+                alertBox.classList.add('alert-danger');
+            }
+            if (payBtn) {
+                payBtn.disabled = true;
+                payBtn.style.backgroundColor = '#9CA3AF';
+                payBtn.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i> Batas Waktu Pembayaran Habis';
+            }
+            return;
+        }
+
+        const hours = Math.floor(distance / (1000 * 60 * 60));
+        const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+        timerEl.textContent =
+            String(hours).padStart(2, '0') + ':' +
+            String(minutes).padStart(2, '0') + ':' +
+            String(seconds).padStart(2, '0') + ' left';
+    }
+
+    updateCountdown();
+    const interval = setInterval(updateCountdown, 1000);
+});
+</script>
 
 <?= $this->endSection() ?>
