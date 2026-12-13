@@ -11,6 +11,12 @@
             </div>
 
             <div class="card-body p-4">
+                <?php if (session()->getFlashdata('error')): ?>
+                    <div class="alert alert-danger small rounded-3 py-2 px-3 mb-3">
+                        <?= esc(session()->getFlashdata('error')) ?>
+                    </div>
+                <?php endif; ?>
+
                 <div class="alert alert-warning d-flex align-items-center justify-content-between rounded-3 py-2 px-3 mb-4" id="payment-timer-alert">
                     <span class="small fw-semibold"><i class="bi bi-clock-history me-1"></i> Batas Waktu Bayar:</span>
                     <div class="d-flex align-items-center gap-2">
@@ -55,12 +61,26 @@
                     <div class="small text-muted mt-1">Ref: <?= esc($booking['payment_reference']) ?></div>
                 </div>
 
-                <!-- Tombol Aksi Simulasi -->
-                <form action="<?= base_url('booking/confirm-payment') ?>" method="post" class="mb-2" id="confirm-payment-form">
+                <!-- Form Upload Bukti & Konfirmasi Pembayaran -->
+                <form action="<?= base_url('booking/confirm-payment') ?>" method="post" enctype="multipart/form-data" class="mb-2" id="confirm-payment-form">
                     <?= csrf_field() ?>
                     <input type="hidden" name="booking_code" value="<?= esc($booking['booking_code']) ?>">
+
+                    <div class="mb-3">
+                        <label for="payment_proof" class="form-label small fw-semibold text-dark">
+                            <i class="bi bi-receipt me-1 text-primary"></i> Unggah Bukti Pembayaran <span class="text-danger">*</span>
+                        </label>
+                        <input type="file" class="form-control form-control-sm rounded-3" id="payment_proof" name="payment_proof" accept="image/png, image/jpeg, image/jpg" required>
+                        <div class="form-text small">Format JPG/PNG (maks. 2MB). Bukti akan diverifikasi otomatis oleh sistem.</div>
+
+                        <!-- Pratinjau Gambar Bukti -->
+                        <div id="proof-preview-wrapper" class="mt-2 d-none text-center border rounded-3 p-2 bg-light">
+                            <img id="proof-preview-img" src="#" alt="Pratinjau Bukti" class="img-fluid rounded" style="max-height: 160px;">
+                        </div>
+                    </div>
+
                     <button type="submit" id="btn-confirm-payment" class="btn w-100 text-white fw-bold py-2 rounded-3" style="background-color: #10B981;">
-                        <i class="bi bi-check-circle-fill me-1"></i> Simulasi Bayar Sekarang (Lunas)
+                        <i class="bi bi-check-circle-fill me-1"></i> Konfirmasi & Kirim Bukti Pembayaran
                     </button>
                 </form>
 
@@ -78,45 +98,75 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    // 1. Live Countdown Timer
     const timerEl = document.getElementById('countdown-timer');
     const alertBox = document.getElementById('payment-timer-alert');
     const payBtn = document.getElementById('btn-confirm-payment');
 
-    if (!timerEl) return;
+    if (timerEl) {
+        const expiredTime = new Date(timerEl.dataset.expired).getTime();
 
-    const expiredTime = new Date(timerEl.dataset.expired).getTime();
+        function updateCountdown() {
+            const now = new Date().getTime();
+            const distance = expiredTime - now;
 
-    function updateCountdown() {
-        const now = new Date().getTime();
-        const distance = expiredTime - now;
-
-        if (distance <= 0) {
-            clearInterval(interval);
-            timerEl.textContent = 'Waktu Habis';
-            if (alertBox) {
-                alertBox.classList.remove('alert-warning');
-                alertBox.classList.add('alert-danger');
+            if (distance <= 0) {
+                clearInterval(interval);
+                timerEl.textContent = 'Waktu Habis';
+                if (alertBox) {
+                    alertBox.classList.remove('alert-warning');
+                    alertBox.classList.add('alert-danger');
+                }
+                if (payBtn) {
+                    payBtn.disabled = true;
+                    payBtn.style.backgroundColor = '#9CA3AF';
+                    payBtn.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i> Batas Waktu Pembayaran Habis';
+                }
+                return;
             }
-            if (payBtn) {
-                payBtn.disabled = true;
-                payBtn.style.backgroundColor = '#9CA3AF';
-                payBtn.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i> Batas Waktu Pembayaran Habis';
-            }
-            return;
+
+            const hours = Math.floor(distance / (1000 * 60 * 60));
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+            timerEl.textContent =
+                String(hours).padStart(2, '0') + ':' +
+                String(minutes).padStart(2, '0') + ':' +
+                String(seconds).padStart(2, '0') + ' left';
         }
 
-        const hours = Math.floor(distance / (1000 * 60 * 60));
-        const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-        const seconds = Math.floor((distance % (1000 * 60)) / 1000);
-
-        timerEl.textContent =
-            String(hours).padStart(2, '0') + ':' +
-            String(minutes).padStart(2, '0') + ':' +
-            String(seconds).padStart(2, '0') + ' left';
+        updateCountdown();
+        const interval = setInterval(updateCountdown, 1000);
     }
 
-    updateCountdown();
-    const interval = setInterval(updateCountdown, 1000);
+    // 2. Pratinjau Gambar Bukti Pembayaran & Efek Verifikasi
+    const proofInput = document.getElementById('payment_proof');
+    const previewWrapper = document.getElementById('proof-preview-wrapper');
+    const previewImg = document.getElementById('proof-preview-img');
+    const confirmForm = document.getElementById('confirm-payment-form');
+
+    if (proofInput) {
+        proofInput.addEventListener('change', function () {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    previewImg.src = e.target.result;
+                    previewWrapper.classList.remove('d-none');
+                };
+                reader.readAsDataURL(file);
+            } else {
+                previewWrapper.classList.add('d-none');
+            }
+        });
+    }
+
+    if (confirmForm && payBtn) {
+        confirmForm.addEventListener('submit', function () {
+            payBtn.disabled = true;
+            payBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Memverifikasi Bukti Pembayaran...';
+        });
+    }
 });
 </script>
 

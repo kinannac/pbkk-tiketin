@@ -145,7 +145,7 @@ class BookingController extends BaseController
         return view('booking/payment', ['booking' => $booking]);
     }
 
-    // Tahap 3: Simulasi Konfirmasi Pembayaran -> Paid & Generate E-Ticket
+    // Tahap 3: Konfirmasi Pembayaran dengan Upload Bukti -> Paid & Generate E-Ticket
     public function confirmPayment()
     {
         $db           = \Config\Database::connect();
@@ -171,6 +171,29 @@ class BookingController extends BaseController
         if (strtotime($booking['expired_at']) < time()) {
             $this->releaseExpiredBooking($booking);
             return redirect()->to('/my-tickets')->with('error', 'Batas waktu pembayaran telah habis (Expired).');
+        }
+
+        // Validasi file bukti pembayaran (wajib gambar JPG/PNG, maks 2MB)
+        $validationRule = [
+            'payment_proof' => [
+                'label' => 'Bukti Pembayaran',
+                'rules' => 'uploaded[payment_proof]|is_image[payment_proof]|mime_in[payment_proof,image/jpg,image/jpeg,image/png]|max_size[payment_proof,2048]',
+            ],
+        ];
+
+        if (!$this->validate($validationRule)) {
+            return redirect()->back()->with('error', 'Harap unggah file gambar bukti pembayaran yang valid (JPG/PNG, maks. 2MB).');
+        }
+
+        $proofFile = $this->request->getFile('payment_proof');
+        if ($proofFile && $proofFile->isValid() && !$proofFile->hasMoved()) {
+            $uploadPath = FCPATH . 'uploads/proofs';
+            if (!is_dir($uploadPath)) {
+                mkdir($uploadPath, 0755, true);
+            }
+
+            $newName = $bookingCode . '_' . $proofFile->getRandomName();
+            $proofFile->move($uploadPath, $newName);
         }
 
         $now    = date('Y-m-d H:i:s');
@@ -212,7 +235,7 @@ class BookingController extends BaseController
             return redirect()->back()->with('error', 'Gagal memverifikasi pembayaran.');
         }
 
-        return redirect()->to('/my-tickets')->with('success', 'Pembayaran berhasil dikonfirmasi! E-Ticket Anda telah diterbitkan.');
+        return redirect()->to('/my-tickets')->with('success', 'Bukti pembayaran berhasil diverifikasi! E-Ticket Anda telah diterbitkan.');
     }
 
     // Pembatalan manual oleh customer saat masih Pending
