@@ -150,6 +150,7 @@
                 <?php if (session()->get('isLoggedIn') && in_array($role, ['super_admin', 'event_organizer'])): ?>
                     <li class="nav-item"><a class="nav-link" href="<?= base_url('admin/dashboard') ?>">Kelola Acara</a></li>
                     <li class="nav-item"><a class="nav-link" href="<?= base_url('admin/bookings') ?>">Data Transaksi</a></li>
+                    <li class="nav-item"><a class="nav-link" href="<?= base_url('admin/analytics') ?>">Analisis & Laporan</a></li>
                     <li class="nav-item"><a class="nav-link" href="<?= base_url('officer/checkin') ?>">Validasi QR</a></li>
                 <?php elseif (session()->get('isLoggedIn') && $role === 'ticket_officer'): ?>
                     <li class="nav-item"><a class="nav-link" href="<?= base_url('officer/checkin') ?>">Validasi QR</a></li>

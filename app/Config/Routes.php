@@ -48,4 +48,7 @@ $routes->group('admin', ['filter' => 'admin'], function ($routes) {
 
     // Data Transaksi & Booking
     $routes->get('bookings', 'Admin\EventController::bookings');
+
+    $routes->get('analytics', 'Admin\ReportController::index');
+    $routes->get('reports/pdf', 'Admin\ReportController::exportPdf');
 });
